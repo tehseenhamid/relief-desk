@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Relief Desk</title>
+<style>
+:root{--bg:#e9eff0;--card:#fbfdfd;--ink:#0e2a33;--soft:#54707a;--line:#cfdcdf;--river:#0d6675;--river2:#12899b;--pale:#d8e9eb;--go:#e8590c;--ok:#1b7a4b;--okbg:#dcf1e5;--bad:#b3261e;--badbg:#fbe3e0;--old:#8a5a00;--oldbg:#fbeecb}
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 "Avenir Next","Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+button,textarea{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--go);outline-offset:2px}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;padding:14px 24px;background:var(--ink);color:#fff}
+header h1{font-size:20px;margin:0;font-weight:700}header .dates{color:#a9c6cd}
+.pill{margin-left:auto;padding:5px 12px;border-radius:99px;font-weight:600;font-size:14px;background:#ffffff1c}
+.pill.ok{background:#1b7a4b}.pill.bad{background:var(--bad)}
+header a{color:#fff;text-underline-offset:3px;font-size:14px}
+main{display:grid;grid-template-columns:350px minmax(0,1fr);gap:20px;padding:20px 24px 40px;max-width:1500px;margin:auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px}
+h2{font-size:17px;margin:0 0 10px}h3{font-size:15px;margin:22px 0 8px}
+textarea{width:100%;min-height:92px;border:1px solid #9bb3b9;border-radius:8px;padding:10px;background:#fff;resize:vertical}
+.drop textarea{border:2px dashed var(--go)}
+.row{display:flex;gap:8px;margin-top:8px}.row label{flex:1;display:grid;place-items:center;border:1px solid #9bb3b9;border-radius:8px;cursor:pointer;font-weight:600}
+.row input{position:absolute;opacity:0;width:1px}.row label:focus-within{outline:3px solid var(--go)}
+.main{flex:1.4;border:0;border-radius:8px;background:var(--go);background:#c94a06;color:#fff;font-weight:700;padding:11px}
+.main:disabled{background:#8fa5ab}.main:not(:disabled):hover{background:#a93d04}
+.steps{display:none;list-style:none;margin:14px 0 0;padding:0}.steps.on{display:block}
+.steps li{display:flex;gap:10px;align-items:center;padding:3px 0;color:var(--soft)}
+.steps i{width:12px;height:12px;border-radius:50%;border:2px solid #9bb3b9;flex:none}
+.steps .now{color:var(--ink);font-weight:600}.steps .now i{border-color:var(--go);border-right-color:transparent;animation:spin .8s linear infinite}
+.steps .done i{background:var(--ok);border-color:var(--ok)}
+#inbox{margin-top:20px}#inbox ol{list-style:none;margin:0;padding:0}
+.msg{border-top:1px solid var(--line);padding:11px 8px;margin:0 -8px;border-radius:6px;transition:background .4s}
+.msg.hit{background:#ffe3d1}.msg .top{display:flex;gap:8px;align-items:baseline}.msg b{flex:1;overflow-wrap:anywhere}
+.msg p{margin:4px 0 0;font-size:14px;color:var(--soft)}.msg p.why{color:var(--ink)}
+.msg details{font-size:14px;margin-top:4px}.msg summary{color:var(--river);cursor:pointer}.msg details div{white-space:pre-wrap;padding:6px 0}
+.tag{font-size:13px;font-weight:600;padding:1px 8px;border-radius:5px;background:var(--pale);color:#0a5260;white-space:nowrap}
+.tag.rejected,.tag.unread{background:var(--badbg);color:var(--bad)}.tag.stale,.tag.overruled{background:var(--oldbg);color:var(--old)}.tag.irrelevant{background:#e6eaeb;color:#4b6067}.tag.ok{background:var(--okbg);color:var(--ok)}
+.alert{display:flex;gap:14px;border-radius:10px;padding:14px 18px;margin-bottom:16px;animation:drop .45s cubic-bezier(.2,.9,.3,1)}
+.alert.no{background:var(--badbg);color:#7d1711}.alert.yes{background:var(--okbg);color:#0f5231}.alert ul{margin:4px 0 0;padding-left:18px}.alert strong{display:block}
+.kpis{display:grid;grid-template-columns:repeat(5,1fr);background:var(--card);border:1px solid var(--line);border-radius:10px;margin-bottom:16px}
+.kpis div{padding:14px 18px;border-left:1px solid var(--line)}.kpis div:first-child{border:0}
+.kpis span{display:block;color:var(--soft);font-size:14px}.kpis strong{font-size:27px;line-height:1.2;font-weight:700}
+nav{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:12px}
+nav button{border:0;background:none;padding:8px 14px;border-radius:8px;font-weight:600;color:#3d5b65}nav button:hover{background:#dbe6e8}nav [aria-selected=true]{background:var(--river);color:#fff}
+.map{width:100%;height:auto;display:block;border-radius:8px;background:#dfeaea}
+.map text{font-size:15px;fill:var(--ink);font-weight:600}.map .s{font-weight:500;font-size:13.5px;fill:#36545e}
+.water{animation:flow 7s linear infinite}
+table{width:100%;border-collapse:collapse}th{text-align:left;font-weight:600;color:var(--soft);font-size:14px}th,td{padding:9px 10px 9px 0;border-bottom:1px solid var(--line);vertical-align:top}td.n,th.n{text-align:right}
+.scroll{overflow-x:auto}
+.bar{height:12px;border-radius:6px;background:#d7e2e4;overflow:hidden;display:flex;min-width:130px}.bar i{display:block;height:100%;background:var(--river);width:0;transition:width .9s cubic-bezier(.2,.8,.2,1)}.bar i+i{background:#7dbcc6}
+.key{display:flex;gap:18px;font-size:14px;color:var(--soft);margin-top:10px}.key i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;background:var(--river)}.key span+span i{background:#7dbcc6}
+.why{list-style:none;margin:0;padding:0}.why li{padding:8px 0;border-bottom:1px solid var(--line);display:flex;gap:12px;justify-content:space-between}.why small{display:block;color:var(--soft);font-size:14px}
+.src{border:0;background:var(--pale);color:#0a5260;border-radius:5px;padding:2px 8px;font-size:13px;font-weight:600;margin:0 0 4px 4px;white-space:nowrap}.src:hover{background:#b9dce1}
+.short{background:var(--oldbg);color:#5f3e00;border-radius:8px;padding:12px 16px;margin:0 0 14px}.short ul{margin:4px 0 0;padding-left:18px}
+.checks{display:grid;grid-template-columns:1fr 1fr;gap:0 24px}.checks div{padding:9px 0;border-bottom:1px solid var(--line)}.checks small{display:block;color:var(--soft);font-size:14px;overflow-wrap:anywhere}
+.call{border:1px solid var(--line);border-radius:8px;margin:10px 0;padding:12px 14px;background:#fff}.call .h{display:flex;flex-wrap:wrap;gap:4px 18px}.call pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#eff4f5;border-radius:6px;padding:10px;font:13px/1.5 ui-monospace,Menlo,monospace;max-height:320px;overflow:auto;margin:6px 0}
+.call summary{cursor:pointer;color:var(--river);font-weight:600;margin-top:6px}
+.empty{padding:60px 30px;text-align:center;max-width:52ch;margin:auto}.empty h2{font-size:24px}
+section[role=tabpanel]{animation:fade .3s}
+@keyframes spin{to{transform:rotate(1turn)}}@keyframes fade{from{opacity:0;transform:translateY(6px)}}@keyframes drop{from{opacity:0;transform:translateY(-14px)}}@keyframes flow{to{transform:translateY(80px)}}
+@media(max-width:980px){main{grid-template-columns:minmax(0,1fr);padding:14px}.kpis{grid-template-columns:repeat(2,1fr)}.kpis div{border-left:0}.checks{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body>
+<header><h1>Relief Desk</h1><span class="dates" id="dates"></span><span class="pill" id="pill">Waiting for messages</span><a href="/api/file" download="plan_and_trace.txt">Download plan and trace</a></header>
+<main><aside>
+ <div class="card" id="box"><h2><label for="text">New messages</label></h2>
+  <textarea id="text" placeholder="Paste one message or a whole pack, or drop a text file here"></textarea>
+  <div class="row"><label>Open file<input type="file" id="file" accept=".txt,text/plain"></label><button class="main" id="go">Update plan</button></div>
+  <ol class="steps" id="steps" aria-live="polite"><li data-s="read"><i></i>Claude reads the messages</li><li data-s="settle"><i></i>Code settles conflicting facts</li><li data-s="plan"><i></i>Code plans six areas</li><li data-s="check"><i></i>Code checks every rule</li></ol>
+ </div>
+ <div class="card" id="inbox" hidden><h2>Messages</h2><ol id="list"></ol></div>
+</aside><div id="view"></div></main>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),n=x=>Math.round(x).toLocaleString('en-US'),rs=x=>'Rs '+n(x);
+const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const TABS=['Overview','Shelter','Food','Transport','Medical','Budget','Shifts','Trace'];
+let S=null,tab=TABS.find(t=>'#'+t.toLowerCase()==location.hash)||'Overview',ver=-1,old={};
+const src=a=>(Array.isArray(a)?a:[a]).filter(Boolean).map(i=>`<button class="src" data-m="${i}">message ${i}</button>`).join('');
+const label={used:'Used',noted:'Noted',stale:'Out of date',overruled:'Overruled',irrelevant:'Not relevant',rejected:'Rejected',unread:'Not read'};
+const table=(h,r)=>`<div class="scroll"><table><tr>${h.map(x=>`<th${x[0]=='>'?' class="n"':''}>${x.replace('>','')}</th>`).join('')}</tr>${r.map(c=>`<tr>${c.map((x,i)=>`<td${h[i][0]=='>'?' class="n"':''}>${x}</td>`).join('')}</tr>`).join('')}</table></div>`;
+const bar=(...p)=>`<div class="bar">${p.map(x=>`<i data-w="${Math.max(0,Math.min(100,x))}"></i>`).join('')}</div>`;
+function why(area){const P=S.plan,d=P.decisions.filter(x=>x.area==area),m=P.standing.filter(x=>x.area==area);
+ return `<h3>Why this plan</h3><ul class="why">${d.map(x=>`<li><span>${esc(x.text)}<small>${esc(x.rule)}</small></span><span>${src(x.src)}</span></li>`).join('')}</ul>`+(m.length?`<h3>Also must be followed</h3><ul class="why">${m.map(x=>`<li><span>${esc(x.text)}</span><span>${src(x.src)}</span></li>`).join('')}</ul>`:'')}
+function short(area){const s=S.plan.short.filter(x=>!area||x.area==area);return s.length?`<div class="short"><strong>Supplies fall short</strong> ${esc(S.plan.priority)}<ul>${s.map(x=>`<li>${esc(x.text)}</li>`).join('')}</ul></div>`:''}
+function map(){const P=S.plan,c=P.shelter.camps,all=P.transport.fleet.length,cut=x=>x.ways.length<all,H=Math.max(300,c.length*92+30),y=i=>60+i*((H-100)/Math.max(1,c.length-1||1));
+ const col={ration:'#c94a06',medicine:'#1b7a4b'};let g='',cars='',k=0;
+ c.forEach((x,i)=>{const X=cut(x)?700:430,Y=y(i),d=`M120 ${H/2} C 240 ${H/2} 250 ${Y} ${X} ${Y}`;
+  g+=`<path d="${d}" fill="none" stroke="#fff" stroke-width="9"/><path id="r${i}" d="${d}" fill="none" stroke="#8fa9af" stroke-width="2" stroke-dasharray="${cut(x)?'3 7':'0'}"/>`;
+  P.transport.trips.filter(t=>t.stops.some(s=>s.camp==x.name)).forEach(t=>{const j=k++;cars+=still?'':`<g><rect x="-13" y="-8" width="26" height="16" rx="4" fill="${col[t.cargo]}"/><title>${esc(t.vehicle)}: ${esc(t.cargo)}</title><animateMotion dur="${cut(x)?7:5}s" begin="-${j*1.1}s" repeatCount="indefinite" rotate="auto" keyPoints="0;1;1" keyTimes="0;.85;1" calcMode="linear"><mpath href="#r${i}"/></animateMotion></g>`});
+  const r=x.people/x.cap;g+=`<circle cx="${X}" cy="${Y}" r="20" fill="#fff" stroke="#cfdcdf" stroke-width="6"/><circle cx="${X}" cy="${Y}" r="20" fill="none" stroke="#0d6675" stroke-width="6" pathLength="1" stroke-dasharray="${r} 1" transform="rotate(-90 ${X} ${Y})"/><text x="${X+34}" y="${Y-2}">${esc(x.name)}</text><text class="s" x="${X+34}" y="${Y+17}">${x.people} of ${x.cap} people</text>`+(cut(x)?`<text class="s" x="${X+34}" y="${Y+34}" style="fill:#b3261e">${x.ways.length?'Only by '+esc(x.ways.join(', ')):'Cut off'}</text>`:'')});
+ const river=c.some(cut)?`<g clip-path="url(#w)"><g class="water">${[...Array(9)].map((_,i)=>`<path d="M610 ${i*80-120} q22 20 0 40 t0 40" stroke="#bfe3e8" stroke-width="3" fill="none"/><path d="M640 ${i*80-100} q22 20 0 40 t0 40" stroke="#5fb3c0" stroke-width="3" fill="none"/>`).join('')}</g></g>`:'';
+ return `<svg class="map" viewBox="0 0 960 ${H}" role="img" aria-label="Supply routes from the depot to each camp"><defs><clipPath id="w"><rect x="590" width="75" height="${H}"/></clipPath></defs>${river?`<rect x="590" width="75" height="${H}" fill="#12899b"/>`+river:''}${g}${cars}<rect x="40" y="${H/2-32}" width="88" height="64" rx="8" fill="#0e2a33"/><text x="84" y="${H/2+5}" text-anchor="middle" style="fill:#fff">Depot</text></svg><div class="key"><span><i style="background:#c94a06"></i>Ration</span><span><i style="background:#1b7a4b"></i>Medicine</span><span><i style="background:#0d6675"></i>Places filled</span></div>`}
+const V={
+Overview(){return short()+`<h2>Supply routes</h2>${map()}<h3>Rule checks</h3><div class="checks">${S.plan.checks.map(c=>`<div><span class="tag ${c.ok?'ok':'rejected'}">${c.ok?'Pass':'Fail'}</span> <b>${esc(c.name)}</b><small>${esc(c.detail)}</small></div>`).join('')}</div>${S.plan.missing.length?`<h3>Not stated in any message</h3><ul>${S.plan.missing.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}`},
+Shelter(){return `<h2>Shelter</h2>${short('shelter')}`+table(['Camp','>Families','Places used','>Women and children','>Others','Source'],S.plan.shelter.camps.map(c=>[`<b>${esc(c.name)}</b>`,c.families,`${c.people} of ${c.cap}${bar(c.wc/c.cap*100,c.other/c.cap*100)}`,c.wc,c.other,src(c.src)]))+`<div class="key"><span><i></i>Separate women and children section</span><span><i></i>Other section</span></div>`+why('shelter')},
+Food(){const F=S.plan.food;return `<h2>Food</h2>${short('food')}`+table(['Day','>Needed','>Given','Covered'],F.rows.map(r=>[r.day,n(r.need)+' kg',n(r.give)+' kg',bar(r.need?r.give/r.need*100:0)]))+`<h3>Purchases</h3>`+table(['Day','>Amount','>Price per kg','>Cost','Source'],F.buys.map(b=>[b.day,n(b.kg)+' kg',rs(b.price),rs(b.rs),src(b.src)]))+why('food')},
+Transport(){const T=S.plan.transport;return `<h2>Transport</h2>${short('transport')}`+table(['Leaves','Vehicle','Cargo','Stops','Load','>Cost'],T.trips.map(t=>[`${t.day}, ${t.leave}`,`<b>${esc(t.vehicle)}</b>${t.cold?'<br>generator and cold box':''}`,t.cargo,t.stops.map(s=>esc(s.camp)+(s.kg?` ${n(s.kg)} kg`:'')).join('<br>'),t.kg?`${n(t.kg)} of ${n(t.cap)} kg${bar(t.kg/t.cap*100)}`:`limit ${n(t.cap)} kg`,rs(t.rs)]))+why('transport')},
+Medical(){const M=S.plan.medical;return `<h2>Medical</h2>${short('medical')}<p><b>${n(M.packs)}</b> medicine packs for ${n(M.heads)}. Kept cold with power for the whole trip: ${esc(M.cold.join(', ')||'nothing named')}.</p>`+M.doctors.map(d=>`<h3>${esc(d.name)}, ${d.from} to ${d.to} ${src(d.src)}</h3>`+table(['Time','Camp'],d.visits.map(v=>[`${v.from} to ${v.to}`,esc(v.camp)]))).join('')+why('medical')},
+Budget(){return `<h2>Budget</h2>${short('budget')}`+table(['Fund','Pays only for','>Total','>Used','>Left','Share used'],S.plan.budget.map(f=>[`<b>${esc(f.name)}</b>`,f.uses.join(', '),rs(f.total),rs(f.total-f.left),rs(f.left),bar((1-f.left/f.total)*100)]))+`<h3>Payments</h3>`+table(['Day','Fund','For','>Amount'],S.plan.budget.flatMap(f=>f.spent.map(s=>[s.day,esc(f.name),esc(s.what),rs(s.rs)])))+why('budget')},
+Shifts(){const H=S.plan.shifts;return `<h2>Volunteer shifts, every day</h2>${short('shifts')}`+table(['Shift','Camp','Volunteers','>Team'],H.grid.map(g=>[`${g.from} to ${g.to}`,`<b>${esc(g.camp)}</b>`,g.team.map(v=>'V'+v).join(', '),`${g.team.length} of ${g.need}`]).concat(H.doctors.map(d=>[`${d.from} to ${d.to}`,d.visits.map(v=>esc(v.camp)).join(', '),`<b>${esc(d.name)}</b>, doctor`,''])))+why('shifts')},
+Trace(){const t=S.runs.reduce((a,r)=>a+r.total.total,0);return `<h2>Trace: ${n(t)} tokens in total</h2><p>Only reading uses a model. Every other step is plain code.</p>`+[...S.runs].reverse().map(r=>`<h3>${r.kind=='update'?'Update':'Full run'} ${r.n}, ${r.time}: ${n(r.total.total)} tokens, ${r.calls.length} model call${r.calls.length==1?'':'s'}, ${r.seconds} s</h3>`+r.calls.map(c=>`<div class="call"><div class="h"><b>Call ${c.n}</b><span>${esc(c.model)}</span><span>Area: ${c.area}</span><span>${c.tokens?`Input ${n(c.tokens.input)}, output ${n(c.tokens.output)}, total <b>${n(c.tokens.total)}</b>`:'No tokens reported'}</span></div>${c.error?`<p class="tag rejected">${esc(c.error)}</p>`:''}<details><summary>Input</summary><pre>${esc(c.input)}</pre></details><details open><summary>Output</summary><pre>${esc(c.output)}</pre></details>${c.wrapper?`<small>Note: ${esc(c.wrapper)}.</small>`:''}</div>`).join('')+(r.notes.length?`<ul>${r.notes.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'')).join('')}};
+function inbox(){$('#inbox').hidden=false;const last=S.runs.at(-1).messages;$('#list').innerHTML=[...S.messages].reverse().map(m=>`<li class="msg" id="m${m.id}" tabindex="-1"><div class="top"><span>${m.id}</span><b>${esc(m.sender||'Unknown sender')}</b><span class="tag ${m.status}">${label[m.status]||m.status}</span></div>${m.status=='used'?'':`<p class="why">${esc(m.reason)}</p>`}<details><summary>Read message</summary><div>${esc(m.text)}</div></details></li>`).join('')}
+function alertBox(){const r=S.runs.at(-1);if(r.kind!='update')return'';return S.messages.filter(m=>r.messages.includes(m.id)).map(m=>{const no=['rejected','overruled','unread'].includes(m.status);return `<div class="alert ${no?'no':'yes'}" role="status"><div><strong>Message ${m.id} from ${esc(m.sender||'unknown')}: ${no?(label[m.status]||m.status).toLowerCase():r.changes.length?'plan updated':'no change needed'}</strong>${no?esc(m.reason)+' The plan stays valid.':r.changes.length?`<ul>${r.changes.slice(0,5).map(c=>`<li>${esc(c).replace('-&gt;','→')}</li>`).join('')}</ul>${r.changes.length>5?`and ${r.changes.length-5} more`:''}`:esc(m.reason)}</div></div>`}).join('')}
+function count(el,to,from){if(still||from==to){el.textContent=n(to);return}const t0=performance.now();(function f(t){const k=Math.min(1,Math.max(0,(t-t0)/800)),e=1-(1-k)**3;el.textContent=n(from+(to-from)*e);if(k<1)requestAnimationFrame(f)})(t0)}
+function panel(){$('#panel').innerHTML=`<section role="tabpanel" aria-label="${tab}">${V[tab]()}</section>`;document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.textContent==tab));requestAnimationFrame(()=>requestAnimationFrame(()=>document.querySelectorAll('.bar i').forEach(i=>i.style.width=i.dataset.w+'%')))}
+function draw(){if(!S||!S.plan){$('#view').innerHTML=`<div class="card empty"><h2>No messages yet</h2><p>Paste the message pack on the left, or run <b>./relief messages.txt</b>. The five-day plan appears here.</p></div>`;return}
+ const P=S.plan,k=P.key,bad=P.checks.filter(c=>!c.ok).length;$('#dates').textContent=`${k.from} to ${k.to}, ${k.days} days`;
+ $('#pill').textContent=bad?`${bad} rule${bad>1?'s':''} failing`:`Plan valid: ${P.checks.length} of ${P.checks.length} rules pass`;$('#pill').className='pill '+(bad?'bad':'ok');
+ const K=[['Families',k.families],['People',k.people],['Ration, kg',k.ration_kg],[`Loads by ${P.transport.load_vehicle}`,k.truckloads],['Money used, Rs',k.spent]];
+ $('#view').innerHTML=alertBox()+`<div class="kpis">${K.map((x,i)=>`<div><span>${esc(x[0])}</span><strong data-i="${i}"></strong></div>`).join('')}</div><nav role="tablist">${TABS.map(t=>`<button role="tab">${t}</button>`).join('')}</nav><div class="card" id="panel"></div>`;
+ K.forEach((x,i)=>{count($(`[data-i="${i}"]`),x[1],old[i]||0);old[i]=x[1]});inbox();panel()}
+document.addEventListener('click',e=>{const t=e.target;if(t.matches('nav button')){tab=t.textContent;history.replaceState(0,'','#'+tab.toLowerCase());panel()}if(t.matches('.src')){const m=$('#m'+t.dataset.m);m.querySelector('details').open=true;m.scrollIntoView({behavior:still?'auto':'smooth',block:'center'});m.classList.add('hit');setTimeout(()=>m.classList.remove('hit'),2500)}});
+let wasRunning=false;
+async function poll(){try{const j=await(await fetch('/api/status')).json();$('#go').disabled=j.running;$('#steps').classList.toggle('on',j.running);let seen=false;document.querySelectorAll('#steps li').forEach(l=>{const now=l.dataset.s==j.stage;l.className=now?'now':seen?'':'done';if(now)seen=true});
+ if(wasRunning&&!j.running&&j.error){$('#pill').textContent='Run failed: '+j.error;$('#pill').className='pill bad'}wasRunning=j.running;
+ if(j.version!=ver&&!j.running){ver=j.version;S=await(await fetch('/api/state')).json();draw()}}catch(e){$('#pill').textContent='Dashboard is not connected. Start ./relief again.';$('#pill').className='pill bad'}setTimeout(poll,600)}
+async function send(text){if(!text.trim()){$('#text').focus();return}const r=await fetch('/api/run',{method:'POST',body:text});if(r.ok)$('#text').value=''}
+$('#go').onclick=()=>send($('#text').value);$('#file').onchange=async e=>{if(e.target.files[0])$('#text').value=await e.target.files[0].text();e.target.value=''};
+const box=$('#box');box.ondragover=e=>{e.preventDefault();box.classList.add('drop')};box.ondragleave=()=>box.classList.remove('drop');box.ondrop=async e=>{e.preventDefault();box.classList.remove('drop');if(e.dataTransfer.files[0])$('#text').value=await e.dataTransfer.files[0].text()};
+draw();poll();
+</script></body></html>

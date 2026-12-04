@@ -1,0 +1,6 @@
+#!/bin/bash
+# The one command.  ./relief messages.txt  reads messages;  ./relief  opens the dashboard.
+cd_from="$PWD"; root="$(cd "$(dirname "$0")" && pwd)"
+py="$root/.venv/bin/python"; [ -x "$py" ] || py=python3
+if [ $# -eq 0 ]; then exec "$py" "$root/server.py"; fi
+exec "$py" "$root/relief.py" "$1"
