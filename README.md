@@ -52,3 +52,7 @@ A request cannot change the rules it is judged by. A date the message never ment
 - A new kind of constraint that has no arithmetic (for example "two women on every shift") is listed under "Also must be followed" with its source; code does not enforce it.
 - When no message states a value, such as trips per vehicle per day, the planner uses a default. Defaults for family size, ration, shift length and hours are listed on the dashboard.
 - Calls through the Claude Code login include that tool's own short preamble. Those tokens are counted in the trace.
+
+## Photos
+
+All CC0: rawpixel (flour drop, rescue boat, helicopter) and Wikimedia Commons (flooded village: "2024 floods Gadau 07"; food truck and flood camp: AMISOM Public Information).
