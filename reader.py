@@ -5,6 +5,7 @@ compares, or decides anything: planner.py and rules.py do that in plain code.
 """
 import json, os, re, shutil, subprocess, tempfile, time
 
+PRICE = (0.10, 0.50)         # list price in US dollars per million input and output tokens
 MODEL = "claude-haiku-5-5"   # small model: this is extraction, not reasoning
 
 PROMPT = """You read flood-relief messages in English and Roman Urdu. This is plain transcription: answer at once, without thinking first. Output facts only, as lines. Never calculate, never judge whether a message is right.
@@ -110,7 +111,8 @@ def _via_sdk(user, timeout):
         messages=[{"role": "user", "content": user}])
     if r.stop_reason == "refusal":
         raise RuntimeError("model declined the request")
-    return "".join(b.text for b in r.content if b.type == "text"), r.model, _usage(r.usage.to_dict())
+    use = _usage(r.usage.to_dict())
+    return "".join(b.text for b in r.content if b.type == "text"), r.model, use, (use["input"] * PRICE[0] + use["output"] * PRICE[1]) / 1e6
 
 
 def _via_login(user, timeout):
@@ -125,18 +127,18 @@ def _via_login(user, timeout):
     if d.get("is_error"):
         raise RuntimeError(str(d.get("result"))[:200])
     used = [m for m, v in d["modelUsage"].items() if v["outputTokens"]]
-    return d["result"], ", ".join(used), _usage(d["usage"])
+    return d["result"], ", ".join(used), _usage(d["usage"]), d.get("total_cost_usd") or 0
 
 
 def call_model(user, timeout):
     _env()
     t = time.time()
-    rec = {"area": "reading", "model": MODEL, "input": PROMPT + "\n\n" + user, "output": "", "tokens": None, "error": None}
+    rec = {"area": "reading", "model": MODEL, "input": PROMPT + "\n\n" + user, "output": "", "tokens": None, "cost": 0, "error": None}
     try:
         fn = _via_sdk if os.environ.get("ANTHROPIC_API_KEY") else _via_login
         if fn is _via_login:
             rec["wrapper"] = "called through the Claude Code login, which adds its own short preamble; those tokens are included above"
-        rec["output"], rec["model"], rec["tokens"] = fn(user, timeout)
+        rec["output"], rec["model"], rec["tokens"], rec["cost"] = fn(user, timeout)
     except Exception as e:                       # a model failure must never crash the plan
         rec["error"] = f"{type(e).__name__}: {str(e)[:200]}"
     rec["seconds"] = round(time.time() - t, 1)

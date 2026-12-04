@@ -154,6 +154,7 @@ def run(path):
     this["changes"] = changes(before, plan)
     tok = [c["tokens"] for c in this["calls"] if c["tokens"]]
     this["total"] = {k: sum(t[k] for t in tok) for k in ("input", "output", "total")}
+    this["cost"] = sum(c["cost"] for c in this["calls"])
     this["seconds"] = round(time.time() - began, 1)
     state.update(messages=messages, plan=plan)
     state["runs"].append(this)

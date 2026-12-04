@@ -21,9 +21,10 @@ def html(state):
     P = state.get("plan")
     if not P: return "<p>No plan yet.</p>"
     used = sum(r["total"]["total"] for r in state["runs"])
+    spent = sum(r.get("cost", 0) for r in state["runs"])
     k, rs = P["key"], lambda x: f"Rs {x:,.0f}"
     out = [f'<!doctype html><html lang="en"><meta charset="utf-8"><title>Flood relief plan</title><style>{CSS}</style><header><h1>Flood relief plan</h1>'
-           f"<p>{k['from']} to {k['to']}, {k['days']} days. Made with {used:,} AI tokens.</p></header><div class='k'>"]
+           f"<p>{k['from']} to {k['to']}, {k['days']} days. Made with {used:,} AI tokens, worth about ${spent:.4f}.</p></header><div class='k'>"]
     for name, v in (("Families", k["families"]), ("People", k["people"]), ("Ration, kg", k["ration_kg"]),
                     (f"Loads by {P['transport']['load_vehicle']}", k["truckloads"]), ("Money used, Rs", k["spent"])):
         out.append(f"<div><b>{v:,.0f}</b><span>{e(name)}</span></div>")
@@ -49,7 +50,7 @@ def html(state):
         out.append("<h2>Messages not followed, or only in part</h2>" + table(["Message", "From", "Reason"], [[m["id"], e(m["sender"] or "Unknown"), e(m["reason"])] for m in flagged]))
     out.append("<h2>Rule checks</h2>" + table(["Rule", "Result", "Measured"], [[f"{c['code']} {e(c['name'])}", "Pass" if c["ok"] else "Fail", e(c["detail"])] for c in P["checks"]]))
     rows = [[("Full plan" if r["kind"] == "full run" else "Update") + f" {r['n']}", e(", ".join(sorted({c["model"] for c in r["calls"]})) or "None"), len(r["calls"]),
-             *(f"{r['total'][t]:,}" for t in ("input", "output", "total"))] for r in state["runs"]]
-    out.append("<h2>AI tokens used</h2><p>As reported by the model. Only reading the messages uses AI.</p>" + table(["Run", "Model", ">Calls", ">Input", ">Output", ">Total"],
-               rows + [["<b>All runs</b>", "", sum(len(r["calls"]) for r in state["runs"]), "", "", f"<b>{used:,}</b>"]]))
+             *(f"{r['total'][t]:,}" for t in ("input", "output", "total")), f"${r.get('cost', 0):.4f}"] for r in state["runs"]]
+    out.append("<h2>AI tokens used</h2><p>Tokens are as reported by the model. Value is at the model's list price. Only reading the messages uses AI.</p>" + table(["Run", "Model", ">Calls", ">Input", ">Output", ">Total", ">Value"],
+               rows + [["<b>All runs</b>", "", sum(len(r["calls"]) for r in state["runs"]), "", "", f"<b>{used:,}</b>", f"<b>${spent:.4f}</b>"]]))
     return "".join(out) + "</html>"
