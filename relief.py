@@ -66,6 +66,21 @@ def op_days(w, P):
     return [start + timedelta(i) for i in range(P["key"]["days"])]
 
 
+def what_if(state, ask):
+    """Re-plan an imagined change. Code only: no model, no tokens, nothing saved."""
+    i = max(m["id"] for m in state["messages"]) + 1
+    w = World(state["facts"], state["messages"])
+    new = [("from", ["What if", "authority", "", ""])]
+    if ask.get("families"): new.append(("families_new", [str(int(ask["families"]))]))
+    rate = next((f for f in reversed(w.lists["price"]) if "ration" in f["v"][0].lower()), None)
+    if ask.get("price") and rate:
+        new.append(("price", ["ration", str(round(planner.num(rate["v"][1]) * (1 + int(ask["price"]) / 100), 2)), "kg"]))
+    if ask.get("camp") in w.named("camp"): new.append(("shut", [ask["camp"]]))
+    if ask.get("vehicle") in w.named("vehicle"): new.append(("fleet", [ask["vehicle"], "-1"]))
+    facts = [{"src": i, "key": k, "v": v + [""] * 7} for k, v in new]
+    return make_plan(state["facts"] + facts, state["messages"] + [{"id": i, "text": ""}])[1]
+
+
 def status(m, w):
     """One badge per message: the most important thing that happened to it."""
     log = w.log.get(m["id"], [])
@@ -109,8 +124,8 @@ def run(path):
         t = rec["tokens"]
         say(f"\nMODEL CALL {rec['n']} | model: {rec['model']} | area: {rec['area']} | {rec['seconds']} s")
         say(f"--- input ---\n{rec['input']}\n--- output ---\n{rec['output'] or '(none)'}")
-        say(f"--- tokens (reported by the model) --- " + (f"input {t['input']}, output {t['output']}, total {t['total']}" if t else "none reported"))
-        if rec.get("wrapper"): say(f"    note: {rec['wrapper']}")
+        say("--- tokens (reported by the model) --- " + (f"input {t['input']}, output {t['output']}, total {t['total']}" if t else "none reported"))
+        if rec.get("wrapper"): say("    note: " + rec["wrapper"])
         if rec["error"]: say(f"!!! call failed: {rec['error']}")
 
     facts, missed, notes = reader.read(new, known_names(state), 52 if update else 108, on_call)

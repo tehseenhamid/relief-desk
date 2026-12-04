@@ -2,6 +2,7 @@
 import json, os, shutil, subprocess, tempfile, threading, webbrowser
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import relief
 import report
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -46,8 +47,9 @@ class Page(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
-        if self.path == "/":
-            self.send(open(os.path.join(ROOT, "ui", "index.html"), "rb").read(), "text/html")
+        if self.path in ("/", "/app"):
+            page = "home.html" if self.path == "/" else "app.html"
+            self.send(open(os.path.join(ROOT, "ui", page), "rb").read(), "text/html")
         elif self.path == "/api/status":
             self.send(json.dumps(dict(job, version=os.path.getmtime(STATE) if os.path.exists(STATE) else 0)))
         elif self.path == "/api/state":
@@ -66,6 +68,9 @@ class Page(BaseHTTPRequestHandler):
     def do_POST(self):
         text = self.rfile.read(int(self.headers.get("Content-Length", 0))).decode("utf-8", "replace")
         local = self.headers.get("Origin", "").split("//")[-1] == self.headers.get("Host")
+        if self.path == "/api/whatif" and local and os.path.exists(STATE):
+            try: return self.send(json.dumps(relief.what_if(relief.load(), json.loads(text)), default=str))
+            except Exception as e: return self.send(json.dumps({"error": str(e)}), code=400)
         if self.path != "/api/run" or not text.strip() or job["running"] or not local:
             return self.send(json.dumps({"ok": False}), code=409)
         os.makedirs(os.path.join(RUNS, "inbox"), exist_ok=True)
