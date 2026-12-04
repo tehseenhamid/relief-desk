@@ -56,3 +56,7 @@ A request cannot change the rules it is judged by. A date the message never ment
 ## Photos
 
 All CC0: rawpixel (flour drop, rescue boat, helicopter) and Wikimedia Commons (flooded village: "2024 floods Gadau 07"; food truck and flood camp: AMISOM Public Information).
+
+## Presentation
+
+[Slides](presentation/Relief-Desk.pptx) and a [PDF copy](presentation/Relief-Desk.pdf).
