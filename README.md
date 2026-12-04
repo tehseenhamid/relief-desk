@@ -27,7 +27,7 @@ A file with six or more messages starts a new operation. A smaller file updates 
 | Build the six-area plan | `planner.py` | no | No plan |
 | Check the plan and every request | `rules.py` | no | A plausible but wrong message would be obeyed |
 | Command, trace, saved state | `relief.py` | no | No updates and no trace |
-| Website, dashboard and PDF plan | `server.py`, `ui/home.html`, `ui/app.html`, `report.py` | no | The terminal trace still works |
+| Website, dashboard and PDF plan | `server.py`, `ui/` (website, dashboard, theme and language), `report.py` | no | The terminal trace still works |
 
 **Why one small model.** The only language task is extraction, which a small model does well. One call reads a whole pack, so the instructions are paid for once. A second call happens only if the model skipped a message or left out a key value. Every call is tagged `reading`.
 

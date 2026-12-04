@@ -292,7 +292,7 @@ class World:
             by = f"message {r['src']}" if r else "default safety rule, none stated"
             why = f"plan on the {rule} count ({by})" if len(c) > 1 else "only count reported"
             for f in c:
-                if f is not win and f["n"] != total:
+                if f is not win and f["n"] != total and f["src"] != src:
                     self.note(f["src"], "overruled", f"Rule C1 (count conflict): says {f['n']:g} {key}, but {why}, so {total:g} from message {src} stands.")
         for f, n in deltas:
             if (self.dates[f["src"]], f["src"]) > (self.dates[src], src):

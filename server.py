@@ -50,6 +50,8 @@ class Page(BaseHTTPRequestHandler):
         if self.path in ("/", "/app"):
             page = "home.html" if self.path == "/" else "app.html"
             self.send(open(os.path.join(ROOT, "ui", page), "rb").read(), "text/html")
+        elif self.path == "/prefs.js":
+            self.send(open(os.path.join(ROOT, "ui", "prefs.js"), "rb").read(), "text/javascript")
         elif self.path == "/api/status":
             self.send(json.dumps(dict(job, version=os.path.getmtime(STATE) if os.path.exists(STATE) else 0)))
         elif self.path == "/api/state":
