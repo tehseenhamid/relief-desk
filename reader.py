@@ -196,7 +196,7 @@ def parse(output, ids, first=True, texts=None):
         if not line.strip(" `"):
             continue
         parts = [p.strip() for p in line.strip().strip("`").split("|")]
-        head = re.sub(r"^\[?(\d+)\]?([\s-]+\d+)?$", r"\1", parts[0])   # 3, [3] and "[3] 3" all mean message 3
+        head = re.sub(r"^\W*(\d+)\W*(\d+)?\W*$", r"\1", parts[0])   # 3, #3, [3] and "[3] #3" all mean message 3
         if head.isdigit() and (int(head) in ids or len(ids) == 1):      # a lone message may carry its own number
             src, parts = int(head) if int(head) in ids else min(ids), parts[1:]
             if parts and parts[0] not in KEYS:
