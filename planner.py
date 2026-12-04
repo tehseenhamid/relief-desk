@@ -24,17 +24,40 @@ class Ledger:
         for name, f in w.named("fund").items():
             # a fund is open to anything only when the message says so; otherwise its name decides
             allowed = uses(f["v"][2]) or ({"any"} if "any" in words(f["v"][2]) else uses(name) or {"any"})
-            self.funds.append({"name": name, "total": num(f["v"][1]), "uses": allowed, "src": f["src"], "rel": [], "spent": []})
+            self.funds.append({"name": name[:1].upper() + name[1:], "total": num(f["v"][1]), "uses": allowed, "src": f["src"], "rel": [], "spent": []})
+        more = {}
+        for f in w.lists["fund_more"]:
+            name = match(f["v"][0], [x["name"] for x in self.funds]) or match(w.sender(f["src"]), [x["name"] for x in self.funds])
+            fund = next((x for x in self.funds if x["name"] == name), None)
+            if fund: fund["total"] += num(f["v"][1]); more[f["src"]] = (fund, num(f["v"][1]))
         for r in w.lists["release"]:
+            when, rs = w.said(r["src"], r["v"][2]) or first, num(r["v"][1])
             same = [f for f in self.funds if f["src"] == r["src"]]
             name = match(r["v"][0], [f["name"] for f in self.funds])
             fund = next((f for f in self.funds if f["name"] == name), same[0] if len(same) == 1 else None)
-            if fund:
-                fund["rel"] = [x for x in fund["rel"] if x[0] != day(r["v"][2]) or x[2] == r["src"]]
-                fund["rel"].append((day(r["v"][2]) or first, num(r["v"][1]), r["src"]))
+            if not fund:                                # dated money with no fund line: the message itself says what it is for
+                fund = {"name": w.sender(r["src"]), "total": 0, "uses": uses(w.text[r["src"]]) or {"any"}, "src": r["src"], "rel": [], "spent": [], "sum": True}
+                self.funds.append(fund)
+            if fund.get("sum"): fund["total"] += rs
+            if r["src"] in more: more.pop(r["src"])
+            else:                                       # a later message about the same instalment moves it or changes it
+                old = next((x for x in fund["rel"] if x[2] != r["src"] and (x[0] == when or x[1] == rs)), None)
+                if old: fund["rel"].remove(old)
+            fund["rel"].append((when, rs, r["src"]))
+        for fund in self.funds:                         # instalments can never add up to more than the pledge
+            while fund["total"] and sum(x[1] for x in fund["rel"]) > fund["total"]:
+                twin = next((x for x in fund["rel"] if any(y is not x and y[1] == x[1] and y[0] >= x[0] for y in fund["rel"])), None)
+                if not twin: break
+                fund["rel"].remove(twin)
+        for s, (fund, rs) in more.items():              # extra money with no date is ready from the start
+            if fund["rel"]: fund["rel"].append((first, rs, s))
         for n, f in w.named("reserve").items():
             fund = next((x for x in self.funds if x["name"] == match(n, [x["name"] for x in self.funds])), None)
             if fund and num(f["v"][1]) < fund["total"]: fund["keep"] = num(f["v"][1])
+        for s in w.lists["spent"]:                      # money that left the fund before this plan began
+            names = [x["name"] for x in self.funds]
+            fund = next((x for x in self.funds if x["name"] == match(s["v"][0], names)), None) or next((x for x in self.funds if uses(s["v"][2]) & x["uses"]), None)
+            if fund: fund["before"] = fund.get("before", 0) + num(s["v"][1]); fund["old"] = fund.get("old", []) + [(s["v"][2] or "earlier payment", num(s["v"][1]), s["src"])]
         for f in self.funds:
             f["rel"] = sorted(f["rel"]) or [(first, f["total"], f["src"])]
         for n, c in w.named("cap").items():
@@ -43,7 +66,7 @@ class Ledger:
                 if use: self.caps[use] = num(c["v"][1])
 
     def free(self, f, d):
-        return sum(a for day_, a, _ in f["rel"] if day_ <= d) - sum(s["rs"] for s in f["spent"]) - f.get("keep", 0)
+        return sum(a for day_, a, _ in f["rel"] if day_ <= d) - sum(s["rs"] for s in f["spent"]) - f.get("keep", 0) - f.get("before", 0)
 
     def eligible(self, use):
         return sorted((f for f in self.funds if use in f["uses"] or "any" in f["uses"]), key=lambda f: ("any" in f["uses"], len(f["uses"])))
@@ -61,6 +84,29 @@ class Ledger:
                 f["spent"].append({"use": use, "rs": part, "day": label(d), "what": what})
                 rs -= part
         return rs
+
+
+def by_day(P, days):
+    """The same plan as a to-do list for each day."""
+    out = []
+    for i, d in enumerate(days):
+        d, todo = label(d), []
+        if i == 0:
+            live = [c for c in P["shelter"]["camps"] if c["people"]]
+            todo.append(["shelter", f"Settle {sum(c['people'] for c in live)} people in {len(live)} camps, women and children in their own sections"])
+        for c in P["shelter"]["camps"]:
+            if c["people"] and d in c["shut"]: todo.append(["shelter", f"Keep {c['name']} empty today and move its families"])
+        for f in P["budget"]:
+            for s in f["spent"]:
+                if s["day"] == d and s["use"] in ("shelter", "medical"): todo.append([s["use"], f"Hand out {s['what']}"])
+        todo += [["food", f"Buy {b['kg']:,.0f} kg ration for Rs {b['rs']:,.0f}"] for b in P["food"]["buys"] if b["day"] == d]
+        for t in P["transport"]["trips"]:
+            if t["day"] == d: todo.append(["transport", f"{t['leave']} {t['vehicle']} takes {t['cargo']} to " + " and ".join(s["camp"] + (f" ({s['kg']:,.0f} kg)" if s["kg"] else "") for s in t["stops"])])
+        row = P["food"]["rows"][i]
+        todo.append(["food", f"Give out {row['give']:,.0f} kg ration" + ("" if row["give"] >= row["need"] - .01 else f" (short of {row['need']:,.0f} kg)")])
+        todo += [["medical", f"{x['name']} visits " + ", ".join(f"{v['camp']} {v['from']}-{v['to']}" for v in x["visits"])] for x in P["shifts"]["doctors"] if d not in x["off"]]
+        out.append({"day": d, "todo": todo})
+    return out
 
 
 def build(w):
@@ -143,6 +189,13 @@ def build(w):
         c["other"] = c["people"] - c["wc"]
         if c not in usable:
             decide("shelter", f"{c['name']} is not used", "closed for the whole operation" if c["off"] else "no vehicle can reach it", c["road"], c["src"])
+    for n, f in w.named("group").items():
+        need, many = words(f["v"][2]), int(num(f["v"][1]))
+        good = [c for c in camps if c["people"] and any(match(h["v"][0], [c["name"]]) and (h["src"] == f["src"] or words(h["v"][1]) & need or not need) for h in w.lists["has"])]
+        src_has = [h["src"] for h in w.lists["has"]]
+        who = f"{many or ''} {n}".strip()
+        if good: decide("shelter", f"{who}: housed in {' or '.join(c['name'] for c in good)}, places kept for them", f"Rule S3: their camp must have {f['v'][2]}", f["src"], *src_has)
+        else: short("shelter", f"{who} need a camp with {f['v'][2] or 'special access'}, and no message names one. Confirm with the district first.", f["src"])
     for c in camps:
         if c["people"] and c["shut"]:
             room = sum(x["cap"] - x["people"] for x in camps if x in usable and not x["off"])
@@ -288,6 +341,10 @@ def build(w):
         P["standing"].append({"area": area, "text": text, "src": f["src"]})
 
     # ---- budget
+    for f in bank.funds:                                # shown as payments so every balance adds up
+        for what, paid, s in f.get("old", []):
+            f["spent"].append({"use": next(iter(sorted(f["uses"]))), "rs": paid, "day": "before", "what": f"{what} (already paid)"})
+            decide("budget", f"Rs {paid:,.0f} of {f['name']} was already spent on {what}", "only what is left can be planned", s)
     P["budget"] = [{"name": f["name"], "uses": sorted(f["uses"]), "total": f["total"] or sum(a for _, a, _ in f["rel"]), "src": f["src"],
                     "releases": [{"day": label(d), "rs": a} for d, a, _ in f["rel"]], "spent": f["spent"],
                     "left": (f["total"] or sum(a for _, a, _ in f["rel"])) - sum(s["rs"] for s in f["spent"])} for f in bank.funds]
@@ -345,11 +402,12 @@ def build(w):
         P["standing"].append({"area": "budget", "text": f"{n}: Rs {num(f['v'][1]):,.0f} stays unspent (kept)", "src": f["src"]})
     for key in ("hours", "shut"):
         for n, f in w.named(key).items():
-            text = f"{n}: travel only {f['v'][1]}" if key == "hours" else f"{n}: not available {f['v'][1]} {('to ' + f['v'][2]) if f['v'][2] else ''}".strip()
+            text = f"{n}: travel only {f['v'][1]}" if key == "hours" else f"{n}: not available" + "".join(f" {w_} {label(day(x))}" for w_, x in (("from", f["v"][1]), ("to", f["v"][2])) if day(x))
             P["standing"].append({"area": "transport", "text": text, "src": f["src"]})
     for n, f in w.named("cap").items():
         P["standing"].append({"area": "transport", "text": f"{n}: at most {f['v'][1]} {f['v'][2]}", "src": f["src"]})
     P["key"] = {"families": families, "people": people, "ration_kg": total, "truckloads": loads, "days": len(days),
                 "from": label(start), "to": label(end), "spent": sum(f["total"] - f["left"] for f in P["budget"]), "why_count": why, "src_count": s_fam}
     P["priority"] = PRIORITY
+    P["daily"] = by_day(P, days)
     return P

@@ -27,7 +27,7 @@ A file with six or more messages starts a new operation. A smaller file updates 
 | Build the six-area plan | `planner.py` | no | No plan |
 | Check the plan and every request | `rules.py` | no | A plausible but wrong message would be obeyed |
 | Command, trace, saved state | `relief.py` | no | No updates and no trace |
-| Dashboard | `server.py`, `ui/` | no | The terminal trace still works |
+| Dashboard and PDF plan | `server.py`, `ui/`, `report.py` | no | The terminal trace still works |
 
 **Why one small model.** The only language task is extraction, which a small model does well. One call reads a whole pack, so the instructions are paid for once. A second call happens only if the model skipped a message or left out a key value. Every call is tagged `reading`.
 
@@ -39,13 +39,13 @@ A file with six or more messages starts a new operation. A smaller file updates 
 | B1, B2 | A fund pays only for its own purpose, and only with money already released |
 | C1 | Conflicting family counts are settled by the rule the messages state |
 | M1 | The doctor works only the stated hours |
-| S1, S2 | Camp capacity is kept; women and children have their own section |
+| S1, S2, S3 | Camp capacity is kept; women and children have their own section; people who need ramps or a clinic get a camp that has them |
 | T1, T2, T3 | Weight limits; closed roads; medicines only with a powered cold box |
 | V1 | Volunteer hour limit |
 
 When supplies fall short: medicine, then food, then transport, then bedding. Women and children come first in each.
 
-A request cannot change the rules it is judged by. A date the message never mentions is ignored. If an update would break the plan, the previous valid plan stays.
+A request cannot change the rules it is judged by. A date the message never mentions is ignored. A figure that is not in the message text is believed only if a second reading agrees. If an update would break the plan, the previous valid plan stays.
 
 ## Known limits
 

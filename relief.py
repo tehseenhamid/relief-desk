@@ -2,7 +2,7 @@
 import json, os, sys, time
 from datetime import datetime, timedelta
 import planner, reader, rules
-from facts import World
+from facts import World, words as facts_words
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(ROOT, "runs")
@@ -40,8 +40,21 @@ def make_plan(facts, messages):
     for f in w.lists["do"]:
         ok, why = rules.check_request(f, P, w)
         w.note(f["src"], "noted" if ok else "rejected", why)
+    cold = {x for c in w.lists["cold"] for x in facts_words(c["v"][0])}
+    for m in messages:                                 # "insulin can go in the truck" is a request, however it was written down
+        said = facts_words(m["text"])
+        car = next((v for v in P["transport"]["fleet"] if facts_words(v["name"]) & said and not v["cold"]), None)
+        if (car and said & cold and not said & {"not", "never", "cannot", "must", "nahi", "nahin"} and not w.keys.get(m["id"], set()) & {"vehicle", "powered", "do"}
+                and w.rank(m["id"]) in ("field", "outside")):
+            ok, why = rules.check_request({"src": m["id"], "v": ["carry", car["name"], "", "medicine", "", "", ""]}, P, w)
+            if not ok: w.note(m["id"], "rejected", why); P["standing"] = [s for s in P["standing"] if s["src"] != m["id"]]
     for f in w.lists["skip"]:
         w.note(f["src"], "irrelevant", f["v"][0] or "nothing the plan needs")
+    wanted = {"ration", "bedding", "medicine"} | {x for n in w.named("need") for x in facts_words(n)}
+    for f in w.lists["price"]:                         # a quote nobody needs is not an order
+        others = [x for x in facts if x["src"] == f["src"] and x["key"] not in ("from", "price", "rule")]
+        if not others and not facts_words(f["v"][0]) & wanted:
+            w.note(f["src"], "irrelevant", f"{f['v'][0]} for Rs {planner.num(f['v'][1]):,.0f} is not a relief need in any message, so no fund pays for it.")
     P["checks"] = rules.check_plan(P, w)
     w.flag_old_prices(op_days(w, P))
     return w, P
@@ -100,7 +113,7 @@ def run(path):
         if rec.get("wrapper"): say(f"    note: {rec['wrapper']}")
         if rec["error"]: say(f"!!! call failed: {rec['error']}")
 
-    facts, missed, notes = reader.read(new, known_names(state), 45 if update else 100, on_call)
+    facts, missed, notes = reader.read(new, known_names(state), 52 if update else 108, on_call)
     this["notes"] += notes + [f"Message {m} could not be read; the plan does not use it yet. Run it again." for m in missed]
     if not update and not facts:
         raise SystemExit("\nThe model could not be reached, so there is no plan yet. Check the connection and run the same command again.")

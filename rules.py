@@ -1,4 +1,5 @@
 """Rules: an independent check of the finished plan, and of anything a message asks us to do."""
+import re
 from facts import hour, match, num, uses, words
 
 
@@ -45,13 +46,17 @@ def check_request(f, P, w):
         camp = next((c for x in v[1:] if x for c in camps if words(x) == words(c) or words(x) <= words(c)), None)
         amount = next((x for x in v[1:] if x[:1].isdigit()), "")
         kg = num(amount) * (P["food"]["daily"] if "d" in amount.lower() else 1)
+        if not amount and "ration" in " ".join(v).lower():      # "the whole month's ration" carries no figure
+            said = w.text[f["src"]].lower()
+            kg = (P["food"]["daily"] * 30 if re.search(r"month|mahin", said) else P["food"]["daily"] * 7 if re.search(r"week|haft", said)
+                  else P["food"]["total"] if re.search(r"\b(all|whole|entire|sara|saara|poora|pura|tamam)\b", said) else 0)
         car = fleet.get(name)
-        if car and camp and name not in camps[camp]["ways"]:
-            return no("T2 closed road", f"a {name} cannot reach {camp} (message {camps[camp]['road']}).")
         cold = {x for c in w.lists["cold"] for x in words(c["v"][0])} | {"medicine", "medical", "vaccine", "insulin"}
         if car and not car["cold"] and words(' '.join(v[1:])) & cold:
             src = next((c["src"] for c in w.lists["cold"]), None)
             return no("T3 cold chain", f"medicines need a powered cold box for the whole trip (message {src}); a {name} has none.")
+        if car and camp and name not in camps[camp]["ways"]:
+            return no("T2 closed road", f"a {name} cannot reach {camp} (message {camps[camp]['road']}).")
         if car and kg > car["kg"]:
             return no("T1 weight limit", f"this needs {kg:,.0f} kg in one {name}, but a {name} carries {car['kg']:,.0f} kg (message {car['src']}).")
         if not car and kg and fleet and kg > max(x["kg"] for x in fleet.values()):
@@ -59,6 +64,8 @@ def check_request(f, P, w):
     if kind == "spend":
         fund = next((x for x in P["budget"] if x["name"] == match(v[0], [b["name"] for b in P["budget"]])), None)
         use = v[2].lower()
+        if not fund and not uses(use):
+            return no("B1 restricted funds", f"no donor fund pays for {use or 'this'}. Relief needs come first.")
         if fund and "any" not in fund["uses"] and not uses(use) & set(fund["uses"]):
             return no("B1 restricted funds", f"{fund['name']} is for {' and '.join(fund['uses'])} only (message {fund['src']}), not {use or 'this'}.")
         if fund and num(v[1]) > fund["left"]:
@@ -68,6 +75,7 @@ def check_request(f, P, w):
         return no("S2 separate section", f"women and children must keep their own section in every camp (message {src}).")
     if kind == "house":
         camp = camps.get(match(v[0], list(camps)))
+        if v[1].lower() == "all": v = [v[0], str(P["key"]["people"]), "people", *v[3:]]
         n = num(v[1]) * (P["key"]["people"] / max(1, P["key"]["families"]) if "famil" in v[2].lower() else 1)
         if camp and n > camp["cap"] - camp["people"]:
             return no("S1 camp capacity", f"{camp['name']} holds {camp['cap']} people (message {camp['src']}) and already has {camp['people']}; {n:g} more do not fit.")

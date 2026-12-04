@@ -1,14 +1,27 @@
 """Dashboard: shows what ./relief saved, and runs the same command for a pasted message."""
-import json, os, subprocess, threading, webbrowser
+import json, os, shutil, subprocess, tempfile, threading, webbrowser
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import report
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 RUNS = os.path.join(ROOT, "runs")
 STATE = os.path.join(RUNS, "state.json")
 PORT = int(os.environ.get("PORT", 8000))
+CHROME = next((p for p in ("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", shutil.which("google-chrome"),
+                           shutil.which("chromium"), shutil.which("chrome")) if p and os.path.exists(p)), None)
 job = {"running": False, "stage": "", "error": ""}
 STAGES = {"MODEL CALL": "settle", "DECISIONS": "plan", "RULE CHECKS": "check"}
+
+
+def pdf():
+    """The plan as a PDF. Chrome prints the same page that /plan shows."""
+    with tempfile.TemporaryDirectory() as d:
+        page, out = os.path.join(d, "plan.html"), os.path.join(d, "plan.pdf")
+        open(page, "w", encoding="utf-8").write(report.html(json.load(open(STATE))))
+        subprocess.run([CHROME, "--headless=new", "--disable-gpu", "--no-pdf-header-footer", f"--user-data-dir={d}/profile",
+                        f"--print-to-pdf={out}", "file://" + page], capture_output=True, timeout=30)
+        return open(out, "rb").read()
 
 
 def work(path):
@@ -22,9 +35,10 @@ def work(path):
 
 
 class Page(BaseHTTPRequestHandler):
-    def send(self, body, kind="application/json", code=200):
+    def send(self, body, kind="application/json", code=200, name=None):
         body = body if isinstance(body, bytes) else body.encode()
         self.send_response(code)
+        if name: self.send_header("Content-Disposition", f'attachment; filename="{name}"')
         self.send_header("Content-Type", kind + "; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
@@ -38,6 +52,11 @@ class Page(BaseHTTPRequestHandler):
             self.send(json.dumps(dict(job, version=os.path.getmtime(STATE) if os.path.exists(STATE) else 0)))
         elif self.path == "/api/state":
             self.send(open(STATE, "rb").read() if os.path.exists(STATE) else "{}")
+        elif self.path in ("/plan", "/plan.pdf") and os.path.exists(STATE):
+            if self.path == "/plan.pdf" and CHROME:
+                try: return self.send(pdf(), "application/pdf", name="relief-plan.pdf")
+                except (OSError, subprocess.SubprocessError): pass      # no PDF: the printable page still works
+            self.send(report.html(json.load(open(STATE))), "text/html")
         elif self.path == "/api/file":
             path = os.path.join(RUNS, "plan_and_trace.txt")
             self.send(open(path, "rb").read() if os.path.exists(path) else "No run yet.", "text/plain")
